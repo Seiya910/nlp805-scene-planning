@@ -5,7 +5,7 @@ NLP805 course project by Jinjie Wei.
 Does checking a scene plan help a text-to-image model place objects correctly? The pilot compares direct prompting, unchecked plans, and checked plans with the same generator and seeds.
 
 - [Overleaf proposal](https://www.overleaf.com/project/6aa3a4cd48d9c33c0f86d534)
-- [Presentation slides](Scene_generation_Jinjie_Wei_real_failure.pptx)
+- [Presentation slides](proposal_JinjieWei.pptx)
 
 ## Current status
 
