@@ -1,5 +1,26 @@
 # Latency test
 
+## Final report timing
+
+`latency_final_settings.json` covers SDXL-base at 1024 × 1024 and 50 denoising
+steps on one RTX 4090. Choose prompts with two or three objects and matching IDs.
+FP16, CFG 7.0, one warm-up, batch size one, and seeds 0–9 are the supplied run
+settings. Each pair shares the same checkpoint, scheduler, prompts, and seeds.
+
+- `fresh`: provide `--planner module:factory` for ScenePlan. Its callable takes
+  `(prompt, timer)`, returns a plan, and labels its model with `metadata["mcp_model"]`.
+  Wrap each actual provider request with `timer.agent(name)`.
+- `cached`: give both matched runs the same `--plans` file. Only ScenePlan reads
+  it for generation. The timing covers layout repair, denoising, and decoding.
+- `mccd` and `sld` use external `--runner module:factory` adapters. Record their
+  actual stages with the timer supplied to `generate()`.
+
+The logs store local allocated and reserved memory in MiB. The final config is
+separate from the earlier 20-step setup below. New measurements come from the
+run logs.
+
+## Earlier 20-step protocol
+
 原文 §4.2：SD1.5、SD2.0-base、SD2.0、SDXL-base；20 steps、CFG 7.0；单张 A800；MCP 使用 GPT-4o-mini。
 原文没有披露软件版本、分辨率、dtype、scheduler、batch size、精确 seeds 或 warmup。
 下面固定的是**本次时延实验环境**，不能写成原论文提供的环境。
@@ -43,14 +64,13 @@ done
 python summarize_latency.py runs/latency_*.jsonl --output runs/latency_summary.json --csv runs/latency_summary.csv
 ```
 
-现有 data/eval.json 是早期的 50 条 pilot prompts，不是原文六项指标各 300 条的完整数据。
-正式对齐主实验时，应换成真实评测 prompts；程序也接受 JSONL 的 prompt_id / prompt 字段。
+示例命令中的 data/eval.json 需要自行准备。使用真实评测 prompts，支持 JSONL 的 prompt_id / prompt 字段。
 输出已存在时程序会停止，避免混入重复记录。
 
 ## Real MCP/HCD
 
-scene_plan.py 只做场景计划校验，仓库里没有 MCP/HCD 推理代码。
-因此 direct 可以直接测试；sceneplan 条件必须通过 --runner module:factory 接入原推理代码。
+早期配置的 direct 条件可以直接测试。要测早期的 ScenePlan 版本，请通过
+`--runner module:factory` 接入对应推理代码。
 factory 接收 model、checkpoint、revision、settings，返回：
 
 - generate(prompt, seed, timer)：返回前必须完成实际图像生成和 decode。
