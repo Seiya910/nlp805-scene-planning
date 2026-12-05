@@ -55,10 +55,13 @@ def sequential_centers(start, lo, hi, pairs):
     for a, b in pairs:
         if a == b or centers[b] - centers[a] >= MARGIN - TOL:
             continue
-        if lo[a] + MARGIN > hi[b]:
+        # Projection：把两个 box 的边界一起投到 a 的可行区间。
+        lower = max(lo[a], lo[b] - MARGIN)
+        upper = min(hi[a], hi[b] - MARGIN)
+        if lower > upper:
             continue
         first = (centers[a] + centers[b] - MARGIN) / 2
-        centers[a] = np.clip(first, lo[a], hi[b] - MARGIN)
+        centers[a] = np.clip(first, lower, upper)
         centers[b] = centers[a] + MARGIN
     return centers
 
