@@ -45,7 +45,7 @@ class SDXLGenerator:
         generators = [torch.Generator(device=generator.device).set_state(noise_state) for _ in prompts]
         blend = make_blender(plan, scheduled=scheduled, steps=steps)
 
-        # Shared state：每个分支从同一份 latent 出发，scheduler 每步只调用一次。
+        # 各分支每步共享同一份 latent，scheduler 只更新一次。
         def finish_step(pipe, index, _timestep, values):
             if index == 0 and len(pipe.scheduler.timesteps) != steps:
                 raise ValueError("ScenePlan needs one scheduler update per denoising step")

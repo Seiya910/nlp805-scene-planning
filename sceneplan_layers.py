@@ -7,7 +7,7 @@ import torch
 from torch.nn import functional as F
 
 
-# Region boxes：归一化 xyxy 转成半开区间，极小的合法框仍保留一个 latent cell。
+# 把归一化 xyxy 映射到 latent grid，小框至少占一格。
 def _pixel_boxes(plan, height, width):
     objects = plan.get("objects")
     if not isinstance(objects, list):
@@ -55,7 +55,7 @@ def _latent_shape(latent):
     return latent.shape
 
 
-# Layer order：从远到近覆盖，有遮挡关系时优先满足关系，冲突时保留稳定顺序。
+# 按遮挡关系从远到近排序。关系成环时，沿用 depth 与输入顺序。
 _FRONT_FIRST = {"in_front_of", "front_of", "occludes"}
 _BACK_FIRST = {"behind", "under"}
 _SOFT_EDGE_WIDTH = 2
@@ -75,7 +75,7 @@ def _relations(plan, key, object_ids):
             raise ValueError(f"each {key} entry needs subject and object ids")
         if "interaction" in relation and not isinstance(relation["interaction"], bool):
             raise ValueError("interaction must be a boolean")
-        # A missing box can survive layout-repair fallback. It has no layer here.
+        # 跳过缺少 box 的关系。
         if left in object_ids and right in object_ids and left != right:
             yield left, kind, right, relation.get("interaction", False)
 
@@ -140,7 +140,7 @@ def _interaction_alpha(box, partners, boxes, owner, positions, patch):
     return alpha
 
 
-# Region placement：刚性遮挡直接覆盖，交互物体只在共同边界附近做 alpha blend。
+# 硬遮挡直接覆盖，交互物体在共享边界做 alpha blend。
 def compose_regions(background, object_latents, plan, *, use_relations=True):
     """Compose matching BCHW latents on a background using normalized xyxy boxes."""
     shape = _latent_shape(background)
@@ -212,7 +212,7 @@ def _gaussian_blur(latent, kernel):
     )
 
 
-# Frequency split：只在边界带内再平滑低频分量，高频残差原样加回。
+# 只平滑边界带内的低频，最后加回 high-frequency residual。
 def smooth_boundaries(latent, plan, *, sigma=1.0, boundary_width=2):
     """Gaussian smoothing near box edges, in units of latent cells."""
     _, _, height, width = _latent_shape(latent)

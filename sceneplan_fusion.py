@@ -20,7 +20,7 @@ def make_blender(plan, scheduled=False, *, steps=20):
         if (z_full.shape != z_smooth.shape or z_full.device != z_smooth.device
                 or z_full.dtype != z_smooth.dtype or z_full.ndim != 4):
             raise ValueError("HCD latents must share BCHW shape, device, and dtype")
-        # Early fusion：沿用前 10 步的权重公式，更长的 run 保持 0.20 基线。
+        # Step 10 起，区域 latent 的融合权重回到 0.20。
         if k >= 10 or not boxes:
             return 0.8 * z_full + 0.2 * z_smooth
 

@@ -55,7 +55,7 @@ def sequential_centers(start, lo, hi, pairs):
     for a, b in pairs:
         if a == b or centers[b] - centers[a] >= MARGIN - TOL:
             continue
-        # Projection：把两个 box 的边界一起投到 a 的可行区间。
+        # 投影中心 a 时，两个 box 都要留在图像范围内。
         lower = max(lo[a], lo[b] - MARGIN)
         upper = min(hi[a], hi[b] - MARGIN)
         if lower > upper:

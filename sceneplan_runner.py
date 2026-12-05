@@ -104,7 +104,7 @@ class TimedScenePlan:
             with timer.stage("generation", gpu=True):
                 return self.generator.generate(prompt, seed, timer)
 
-        # Planning scope：缓存方案可做配对实验，只有实时 planner 计 MCP 请求。
+        # 缓存的 plan 直接读，只有实时调用 planner 才计入 MCP 时间。
         if self.plans is not None:
             if prompt not in self.plans:
                 raise ValueError("missing cached plan for this prompt")
