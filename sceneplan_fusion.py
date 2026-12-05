@@ -2,7 +2,9 @@ from layout_repair import read_layout, repair_layout
 
 
 # 在原 HCD 最终融合处调用，k 从 1 开始。
-def make_blender(plan, scheduled=False):
+def make_blender(plan, scheduled=False, *, steps=20):
+    if type(steps) is not int or steps < 1:
+        raise ValueError("steps must be a positive integer")
     boxes = []
     if scheduled:
         centers, half_sizes, pairs = read_layout(plan, skip_unknown_objects=True)
@@ -13,11 +15,12 @@ def make_blender(plan, scheduled=False):
     masks = {}
 
     def blend(z_full, z_smooth, k):
-        if not isinstance(k, int) or not 1 <= k <= 20:
-            raise ValueError("expected a denoising step k from 1 to 20")
+        if type(k) is not int or not 1 <= k <= steps:
+            raise ValueError(f"expected a denoising step k from 1 to {steps}")
         if (z_full.shape != z_smooth.shape or z_full.device != z_smooth.device
                 or z_full.dtype != z_smooth.dtype or z_full.ndim != 4):
             raise ValueError("HCD latents must share BCHW shape, device, and dtype")
+        # Early fusion：沿用前 10 步的权重公式，更长的 run 保持 0.20 基线。
         if k >= 10 or not boxes:
             return 0.8 * z_full + 0.2 * z_smooth
 
@@ -44,7 +47,7 @@ def make_blender(plan, scheduled=False):
 
 
 # 同一份 cached MCP plan 生成四个对照，只做一次 joint repair。
-def prepare_conditions(plan):
+def prepare_conditions(plan, *, steps=20):
     repaired, status = repair_layout(plan)
     variants = {
         "mccd": (plan, False),
@@ -53,7 +56,7 @@ def prepare_conditions(plan):
         "sceneplan": (repaired, True),
     }
     conditions = {
-        name: (layout, make_blender(layout, scheduled))
+        name: (layout, make_blender(layout, scheduled, steps=steps))
         for name, (layout, scheduled) in variants.items()
     }
     return conditions, status
