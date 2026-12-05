@@ -3,6 +3,9 @@ import math
 import sys
 
 
+LAYER_RELATIONS = {"in_front_of", "front_of", "occludes", "behind", "interacts_with"}
+
+
 def check_plan(plan):
     if not isinstance(plan, dict):
         return ["Plan must be a JSON object."]
@@ -73,11 +76,19 @@ def check_plan(plan):
 
         x1, y1 = centers[first]
         x2, y2 = centers[second]
+        if isinstance(kind, str) and kind in LAYER_RELATIONS:
+            if first == second:
+                errors.append("A relation needs two different objects.")
+            continue
+        if not isinstance(kind, str):
+            errors.append("Relation needs a label.")
+            continue
         correct = {
             "left_of": x1 < x2,
             "right_of": x1 > x2,
             "above": y1 < y2,
             "below": y1 > y2,
+            "under": y1 > y2,
         }.get(kind)
 
         if correct is None:
