@@ -9,7 +9,7 @@ from scipy.optimize import Bounds, LinearConstraint, linprog, minimize
 MARGIN = 0.10
 TOL = 1e-7
 DIRECTIONS = {"left_of": (0, False), "right_of": (0, True),
-              "above": (1, False), "below": (1, True)}
+              "above": (1, False), "below": (1, True), "under": (1, True)}
 
 
 # 统一成左上角原点的归一化中心、半宽高和方向约束。
