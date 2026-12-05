@@ -25,11 +25,29 @@ python3 scene_plan.py example_plan.json
 python3 split_prompts.py prompts.txt
 ```
 
-## ScenePlan extensions to MCCD
+## ScenePlan final report
 
-ScenePlan builds on MCCD's multi-agent scene parser and hierarchical compositional diffusion. [MCCD (CVPR 2025)](https://openaccess.thecvf.com/content/CVPR2025/html/Li_MCCD_Multi-Agent_Collaboration-based_Compositional_Diffusion_for_Complex_Text-to-Image_Generation_CVPR_2025_paper.html)
+ScenePlan follows MCCD's multi-agent parsing setup. It repairs the parsed layout
+jointly and uses relation-guided layering, frequency smoothing, and early spatial
+fusion during SDXL denoising. [MCCD (CVPR 2025)](https://openaccess.thecvf.com/content/CVPR2025/papers/Li_MCCD_Multi-Agent_Collaboration-based_Compositional_Diffusion_for_Complex_Text-to-Image_Generation_CVPR_2025_paper.pdf)
 
-- **Joint layout repair.** Parsed boxes can still violate directional constraints. ScenePlan adjusts their centers together to satisfy feasible constraints with minimal movement.
-- **Spatially scheduled fusion.** MCCD's final blend uses a fixed weight. ScenePlan strengthens regional guidance near related objects early in denoising to improve placement.
+- `layout_repair.py` compares the original, sequential, and joint box layouts.
+- `sceneplan_layers.py` places object latents, applies depth ordering, and smooths low-frequency edges.
+- `sceneplan_fusion.py` and `sceneplan_diffusion.py` apply the spatial weight during SDXL denoising.
+- `sceneplan_runner.py` accepts cached plans or a live planner factory.
+- `run_sceneplan_eval.py` produces matched T2I-CompBench images. `summarize_compbench.py` summarizes the official scores.
+- `benchmark_latency.py` and `summarize_latency.py` record and compare inference costs.
 
-Layout checks compare the original, sequentially repaired, and jointly repaired boxes for relation satisfaction and movement. A matched SDXL-base ablation on T2I-CompBench Spatial tests each change alone and both together. The reported score rises from 0.2369 for MCCD to 0.2730 with both changes. [Evaluation setup](third_party/t2i_compbench/README.md#sceneplan-ablation)
+Cached plans use the same prompt text, object IDs, descriptions, and normalized
+`[left, top, right, bottom]` boxes as `example_plan.json`. An optional `background`
+string conditions the background branch. The renderer accepts `in_front_of`,
+`behind`, and `under` for layer order, and `action_relations` for soft shared edges.
+Gaussian sigma and boundary width default to 1 and 2 latent cells. Those are
+implementation settings, since the report does not specify them.
+
+The quality run uses 20 steps and guidance 7.0. The final timing profile uses a
+single RTX 4090, 1024 × 1024, and 50 steps. A longer run keeps the same first-ten-step
+fusion schedule. Optional component ablations produce new outputs when run.
+
+[Quality evaluation](third_party/t2i_compbench/README.md#final-report-evaluation) ·
+[Latency settings](latency_notes.md#final-report-timing)

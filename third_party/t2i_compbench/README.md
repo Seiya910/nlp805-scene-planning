@@ -11,8 +11,26 @@ Checked upstream revision:
 4aa404212eb5d06e5adbcd9cee696c750d0d25a5
 ```
 
-Use the upstream `UniDet_eval/2D_spatial_eval.py` evaluator. This repository keeps only
-the small result-summary script below, not the benchmark's model files.
+Use the upstream `UniDet_eval/2D_spatial_eval.py` evaluator for Spatial.
+The official evaluators and their weights are maintained upstream.
+
+## Final report evaluation
+
+`run_sceneplan_eval.py` takes real benchmark prompts with `category`, `prompt_id`,
+and `prompt` fields. Give it the cached plans, SDXL-base checkpoint, image size,
+and seeds. Images within each category and condition have the upstream
+`samples/<prompt>_<question_id>.png` names. Start the evaluator for that category
+from the matching run directory. Complex uses the official `complex_val.txt`
+order and ten images per prompt.
+
+`summarize_compbench.py` checks the completed image manifest and reads one official
+`vqa_result.json` for each selected condition and category. Provide each file as
+`--score CONDITION/CATEGORY=PATH` with the evaluator revision. Its full summary
+has a separate score for Color, Shape, Texture, Spatial, Non-Spatial, and Complex.
+Use `--categories` for a subset. Missing detections retain the scores assigned by
+the official evaluator.
+
+## Proposal pilot
 
 The script accepts one normalized JSON object per line:
 
@@ -29,6 +47,8 @@ python3 third_party/t2i_compbench/summarize_results.py results.jsonl
 ```
 
 ## ScenePlan ablation
+
+This section covers the earlier four-condition Spatial comparison.
 
 `layout_repair.py` takes a single plan JSON or one cached MCP plan per JSONL row
 with a `plan` field. It reports joint infeasibility and invalid layouts separately.
