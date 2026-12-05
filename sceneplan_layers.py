@@ -181,3 +181,63 @@ def compose_regions(background, object_latents, plan, *, use_relations=True):
         if owner is not None:
             owner[top:bottom, left:right] = positions[obj_id]
     return canvas
+
+
+def _boundary_band(boxes, height, width, band_width, device):
+    band = torch.zeros((height, width), dtype=torch.bool, device=device)
+    for left, top, right, bottom in boxes.values():
+        x0, x1 = max(0, left - band_width), min(width, right + band_width)
+        y0, y1 = max(0, top - band_width), min(height, bottom + band_width)
+        band[y0:y1, x0:min(width, left + band_width)] = True
+        band[y0:y1, max(0, right - band_width):x1] = True
+        band[y0:min(height, top + band_width), x0:x1] = True
+        band[max(0, bottom - band_width):y1, x0:x1] = True
+    return band
+
+
+def _gaussian_blur(latent, kernel):
+    channels = latent.size(1)
+    radius = kernel.numel() // 2
+    horizontal = kernel.view(1, 1, 1, -1).expand(channels, -1, -1, -1)
+    vertical = kernel.view(1, 1, -1, 1).expand(channels, -1, -1, -1)
+    blurred = F.conv2d(
+        F.pad(latent, (radius, radius, 0, 0), mode="replicate"),
+        horizontal,
+        groups=channels,
+    )
+    return F.conv2d(
+        F.pad(blurred, (0, 0, radius, radius), mode="replicate"),
+        vertical,
+        groups=channels,
+    )
+
+
+# Frequency split：只在边界带内再平滑低频分量，高频残差原样加回。
+def smooth_boundaries(latent, plan, *, sigma=1.0, boundary_width=2):
+    """Gaussian smoothing near box edges, in units of latent cells."""
+    _, _, height, width = _latent_shape(latent)
+    if (
+        isinstance(sigma, bool)
+        or not isinstance(sigma, (int, float))
+        or not math.isfinite(sigma)
+        or sigma <= 0
+    ):
+        raise ValueError("sigma must be a finite positive number")
+    if isinstance(boundary_width, bool) or not isinstance(boundary_width, int) or boundary_width < 0:
+        raise ValueError("boundary_width must be a nonnegative integer")
+
+    boxes = _pixel_boxes(plan, height, width)
+    if not boxes or boundary_width == 0:
+        return latent
+
+    dtype = torch.float64 if latent.dtype == torch.float64 else torch.float32
+    work = latent.to(dtype)
+    radius = math.ceil(3 * sigma)
+    offsets = torch.arange(-radius, radius + 1, dtype=dtype, device=latent.device)
+    kernel = torch.exp(-0.5 * (offsets / sigma).square())
+    kernel /= kernel.sum()
+    low = _gaussian_blur(work, kernel)
+    residual = work - low
+    smooth_low = _gaussian_blur(low, kernel)
+    band = _boundary_band(boxes, height, width, boundary_width, latent.device)
+    return torch.where(band, smooth_low + residual, work).to(latent.dtype)
