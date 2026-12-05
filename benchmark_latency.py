@@ -1,7 +1,7 @@
-"""Measure real inference; legacy and final profiles are recorded separately.
+"""Time text-to-image inference with separate legacy and final profiles.
 
-Custom factories return generate(prompt, seed, timer) and metadata. Actual API
-requests use timer.agent(name); GPU stages use timer.stage(name, gpu=True).
+A runner factory returns an object with generate(prompt, seed, timer) and metadata.
+Wrap API requests in timer.agent(name) and GPU stages in timer.stage(name, gpu=True).
 """
 import argparse
 import hashlib
@@ -92,7 +92,7 @@ class Timer:
 
     @contextmanager
     def agent(self, name):
-        # 每次实际请求记一次；若有 retry，需要在每次请求处分别计数。
+        # 每次实际请求都用 timer.agent 包住，重试也单独计数
         with self.lock:
             self.calls[name] += 1
         with self.stage("agent:" + name):
@@ -110,7 +110,7 @@ class DirectRunner:
         self.pipe = cls.from_pretrained(checkpoint, **options).to("cuda:0")
         self.pipe.set_progress_bar_config(disable=True)
         self.settings = settings
-        # 保留 checkpoint 自带 scheduler，不擅自换成 DDIM/Euler。
+        # 用 checkpoint 自带的 scheduler
         self.metadata = {"scheduler": {"class": type(self.pipe.scheduler).__name__,
                                       "config": dict(self.pipe.scheduler.config)},
                          "pipeline": type(self.pipe).__name__,
@@ -162,13 +162,13 @@ def protocol(config, model, scope=None, experiment_id=None):
                 or settings["width"] != 1024 or settings["height"] != 1024):
             raise ValueError("final profile: SDXL-base, 1024x1024 and 50 steps")
     elif settings["steps"] != 20:
-        raise ValueError("legacy paper profile uses 20 steps")
+        raise ValueError("legacy profile uses 20 steps")
     guidance = settings["guidance_scale"]
     if (isinstance(guidance, bool) or not isinstance(guidance, (int, float))
             or not math.isfinite(guidance) or guidance < 0):
         raise ValueError("guidance_scale must be a finite nonnegative number")
     if not final and guidance != 7.0:
-        raise ValueError("legacy paper profile uses CFG 7.0")
+        raise ValueError("legacy profile uses CFG 7.0")
     if settings["batch_size"] != 1:
         raise ValueError("the latency loop measures one image at a time")
     if settings.get("device", "cuda:0") not in ("cuda", "cuda:0"):
@@ -202,14 +202,14 @@ def check_measurement(condition, scope, timer):
             raise ValueError("direct generation must not make agent requests")
         return
     if not {"hcd", "generation", "denoising"}.intersection(timer.seconds):
-        raise ValueError("runner must record actual generation/denoising time")
+        raise ValueError("runner must time generation or denoising")
     if condition == "sceneplan":
         if "hcd" not in timer.seconds:
             raise ValueError("ScenePlan runner must time hcd")
         if scope == "fresh" and ("mcp" not in timer.seconds or not timer.calls):
-            raise ValueError("fresh ScenePlan must time mcp and count actual API requests")
+            raise ValueError("fresh ScenePlan must time mcp and count API requests")
         if scope == "cached" and not {"layout_repair", "repair", "layout"}.intersection(timer.seconds):
-            raise ValueError("cached ScenePlan must record its actual repair stage")
+            raise ValueError("cached ScenePlan must time the layout repair stage")
 
 
 def main():
@@ -218,16 +218,16 @@ def main():
     p.add_argument("--model", choices=PIPELINES, required=True)
     p.add_argument("--condition", choices=CONDITIONS, default="direct")
     p.add_argument("--config", default="latency_settings.json")
-    p.add_argument("--checkpoint", help="原实验的本地 Diffusers checkpoint，或固定 revision 的 Hub repo")
-    p.add_argument("--revision", help="Hub checkpoint 必须给出 40 位 commit SHA")
-    p.add_argument("--runner", help="真实推理适配器 module:factory；external baselines 必须指定")
-    p.add_argument("--scope", choices=("fresh", "cached"), help="fresh MCP 或 cached-plan scope")
+    p.add_argument("--checkpoint", help="local Diffusers folder or Hub repo")
+    p.add_argument("--revision", help="40-character commit SHA for a Hub repo")
+    p.add_argument("--runner", help="runner factory as module:factory (needed for mccd/sld)")
+    p.add_argument("--scope", choices=("fresh", "cached"), help="fresh: live MCP planning; cached: saved plans")
     p.add_argument("--experiment-id", help="matched runs share this ID")
     plan_input = p.add_mutually_exclusive_group()
     plan_input.add_argument("--plans", help="cached plan JSON/JSONL; forwarded as runner option plans")
     plan_input.add_argument("--planner", help="live planner factory; forwarded as runner option planner")
-    p.add_argument("--limit", type=int, help="只跑前 N 条，便于 smoke test")
-    p.add_argument("--allow-other-gpu", action="store_true", help="测试其他 GPU，结果会记录实际型号")
+    p.add_argument("--limit", type=int, help="only run the first N prompts")
+    p.add_argument("--allow-other-gpu", action="store_true", help="allow another GPU and log its actual model")
     p.add_argument("--output")
     args = p.parse_args()
     if args.limit is not None and args.limit < 1:
@@ -246,7 +246,7 @@ def main():
     if args.condition == "sceneplan" and not runner_ref:
         runner_ref = config.get("runner") or ("sceneplan_runner:TimedScenePlan" if final else None)
         if not runner_ref:
-            p.error("ScenePlan requires the real MCP/HCD --runner")
+            p.error("ScenePlan needs an MCP/HCD --runner")
     builtin_final_direct = final and args.condition == "direct" and not runner_ref
     if builtin_final_direct:
         runner_ref = "sceneplan_runner:TimedScenePlan"
@@ -281,7 +281,7 @@ def main():
     checkpoint = args.checkpoint or model_config["path_or_repo"]
     revision = args.revision or model_config["revision"]
     if not checkpoint:
-        p.error("set --checkpoint to the original model; no automatic community-mirror substitution")
+        p.error("set --checkpoint or path_or_repo in the config")
     if Path(checkpoint).is_dir():
         checkpoint = str(Path(checkpoint).resolve())
         if not (Path(checkpoint) / "model_index.json").is_file():
@@ -338,12 +338,12 @@ def main():
     load_s = time.perf_counter() - start
     runner_digest = hashlib.sha256(runner_entry.read_bytes()).hexdigest()
     if not isinstance(getattr(runner, "metadata", None), dict) or "scheduler" not in runner.metadata:
-        p.error("runner.metadata must include the actual scheduler class/config")
+        p.error("runner.metadata must include the scheduler class/config")
     if args.condition == "sceneplan":
         mcp_model = runner.metadata.get("mcp_model", "")
         if scope == "fresh":
             if not isinstance(mcp_model, str) or not mcp_model:
-                p.error("fresh runner.metadata must identify the actual MCP model/snapshot")
+                p.error("fresh runner.metadata must name the MCP model or snapshot")
             if not final and not (mcp_model == "gpt-4o-mini" or mcp_model.startswith("gpt-4o-mini-")):
                 p.error("legacy profile uses GPT-4o-mini")
         if runner.metadata.get("plan_cache") is not (scope == "cached"):
@@ -359,7 +359,7 @@ def main():
     identifiers = {"profile_id": profile, "experiment_id": experiment_id,
                    "measurement_scope": scope, "prompt_set_sha256": digest(prompts),
                    "cached_plans_sha256": plans_sha256}
-    # Pairing：scope、prompt set 和配置一起决定哪些记录可以配对。
+    # scope、prompt 集合和配置都相同的记录才能配对
     comparison.update(identifiers)
     run_id = uuid.uuid4().hex
     output.parent.mkdir(parents=True, exist_ok=True)

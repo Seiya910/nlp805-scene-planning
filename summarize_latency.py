@@ -1,4 +1,4 @@
-"""Summarize measured JSONL; profile/scope/settings must match before pairing."""
+"""Summarize latency JSONL logs; runs are paired only when their settings match."""
 import argparse
 import csv
 import json
@@ -51,7 +51,7 @@ def read_records(paths):
             if row.get("schema_version", 1) >= 2 and any(
                     k not in row for k in ("profile_id", "experiment_id", "measurement_scope", "prompt_set_sha256")):
                 raise ValueError(f"{path}:{line_no}: missing profile/scope identity")
-            # 旧日志仍可读取；新的 fresh/cached 记录绝不能混为一个组。
+            # 旧日志没有这些字段，按 legacy 处理；fresh 和 cached 分开分组
             row.setdefault("profile_id", "legacy_mccd_20step")
             row.setdefault("experiment_id", "legacy")
             row.setdefault("measurement_scope", "fresh")
@@ -107,7 +107,7 @@ def summarize(rows, baseline="direct"):
         raise ValueError("unknown baseline")
     grouped = defaultdict(list)
     for row in rows:
-        # Support callers passing old in-memory rows, as well as read_records().
+        # older rows may not have these fields
         row = dict(row)
         row.setdefault("profile_id", "legacy_mccd_20step")
         row.setdefault("experiment_id", "legacy")
@@ -168,7 +168,7 @@ def summarize(rows, baseline="direct"):
             "settings": shared_settings(first),
             "conditions": conditions,
             "baseline": baseline, f"paired_vs_{baseline}": comparisons,
-            # Keep the original direct/ScenePlan fields for old consumers.
+            # direct vs. ScenePlan numbers, in the earlier output format
             "paired": {
                 "n": old_pair["n"], "unmatched_successes": old_pair["unmatched_successes"],
                 "sceneplan_minus_direct_s": old_pair["difference_s"],
@@ -176,10 +176,10 @@ def summarize(rows, baseline="direct"):
                 "ratio_of_paired_means": old_pair["ratio_of_paired_means"],
             },
         })
-    return {"note": "Measured seconds; load/warmup excluded. Planning uses the explicit stage or serial mcp + layout_repair. "
-                    "Denoising/decode require explicit stage records; legacy hcd is not assumed to be denoising. "
-                    "Other stage times are inclusive: do not sum nested or parallel stages. "
-                    "Cached totals exclude live MCP. Memory is local allocated/reserved MiB, not remote LLM memory.",
+    return {"note": "Seconds; load/warm-up excluded. Cached excludes live MCP. "
+                    "Planning is explicit planning or serial mcp + layout_repair. "
+                    "Denoising/decode need separate records; hcd is not assumed to be denoising. "
+                    "Do not sum nested/parallel stages. Memory: local allocated/reserved GPU MiB.",
             "groups": output}
 
 
@@ -198,7 +198,7 @@ def write_csv(summary, path):
             for condition, result in group["conditions"].items():
                 latency = result["latency_s"] or {}
                 pair = group[f"paired_vs_{group['baseline']}"].get(condition, {})
-                # Legacy direct rows retained the ScenePlan paired figures too.
+                # the direct row also shows the ScenePlan pair
                 if condition == "direct" and group["baseline"] == "direct" and "sceneplan" in group["conditions"]:
                     pair = group["paired_vs_direct"]["sceneplan"]
                 writer.writerow({

@@ -1,10 +1,10 @@
 {
   "paper_settings": {
-    "source": "MCCD, Section 4.2 (local PDF page 8)",
+    "source": "MCCD paper, Sec. 4.2",
     "gpu": "single NVIDIA A800",
     "mcp_model": "GPT-4o-mini",
     "backbones": ["SD1.5", "SD2.0-base", "SD2.0", "SDXL-base"],
-    "note": "Original paper does not report software versions, resolution, dtype, scheduler, batch size, exact seeds or warmup."
+    "note": "Paper omits software versions, image size, dtype, scheduler, batch size, exact seeds and warm-up."
   },
   "generation": {
     "steps": 20,

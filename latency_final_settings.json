@@ -2,7 +2,7 @@
   "profile_id": "final_sdxl_4090_1024_50",
   "experiment_id": "final_cost_v1",
   "measurement_scope": "fresh",
-  "description": "Separate RTX 4090 cost protocol; no measured or estimated values are supplied.",
+  "description": "Additional timing protocol: SDXL-base, 1024x1024, 50 steps, RTX 4090; results come from run logs.",
   "generation": {
     "steps": 50,
     "guidance_scale": 7.0,
