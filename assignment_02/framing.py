@@ -1,7 +1,7 @@
-"""CPU-friendly English news framing with dataset and metric provenance.
+"""TF-IDF and logistic regression baselines for English news framing (Subtask 1).
 
-The native TSV interface preserves supplied article/paragraph identifiers.
-The public experiment groups unique snippets because no article IDs are released.
+Native TSV data retain the supplied article and paragraph identifiers.
+Public-data groups are unique snippets, since no article IDs are released.
 All tuning uses validation labels only; the test set does not select the model.
 """
 
@@ -77,7 +77,7 @@ def read_table(path, labels, articles=None, gold=True):
             text = ""
             if articles is not None:
                 if name not in cache:
-                    # read_text() would change CRLF into LF and corrupt the supplied offsets.
+                    # read_text() would turn CRLF into LF and shift the offsets.
                     cache[name] = (Path(articles) / name).read_bytes().decode("utf-8")
                 source = cache[name]
                 if end > len(source):
@@ -210,7 +210,7 @@ def write_predictions(path, records, prediction, labels):
 
 
 def check_official(scorer, gold, predictions, label_file, expected):
-    """Run the unmodified official CLI and check both scores before reporting them."""
+    """Check local micro/macro F1 against the unmodified official scorer."""
     result = subprocess.run([sys.executable, str(scorer), "-g", str(gold), "-p", str(predictions),
                              "-f", str(label_file), "-o"], check=True, capture_output=True, text=True)
     fields = result.stdout.strip().split("\t")
@@ -338,8 +338,8 @@ def train(args):
                                     "macro_policy": "fixed_14_frames_zero_division_0" if not include_none else "official_14_frames_plus_None_zero_division_1",
                                     "dataset_info": dataset_info,
                                     "selected_by_validation": selected, "models": results})
-    # Include only two short excerpts for the report. Full source texts remain
-    # in the locally downloaded dataset and are not redistributed in the ZIP.
+    # Keep two short excerpts for the report. Full source texts stay local
+    # and are excluded from the deliverable ZIP.
     lookup = {r.key: r.text for r in test_records}
     for error in [e for e in all_errors if e["model"] == selected][:2]:
         key = error["article"], error["start"], error["end"]
@@ -355,8 +355,7 @@ def train(args):
 
 # 预测和评分
 def predict(args):
-    # Load only model files produced by this project; joblib is not a safe format
-    # for opening arbitrary files obtained from untrusted sources.
+    # Load trusted project models only; joblib loading can execute code.
     model = joblib.load(args.model)
     if args.dataset_jsonl:
         records = read_jsonl(args.dataset_jsonl, model["labels"], gold=False)
@@ -397,7 +396,7 @@ def tex_escape(text):
 
 
 def report(args):
-    """Write measured report fragments from a completed run."""
+    """Write LaTeX report fragments from the saved run results."""
     run, target = Path(args.run), Path(args.report_dir)
     results = json.loads((run / "results.json").read_text())
     if results["data_kind"] not in ["public-annotated", "designated-training"]:
@@ -434,8 +433,7 @@ def report(args):
         return f"{value:,}" if isinstance(value, int) and key not in ["RunSeed", "ValidationSeed"] else str(value)
     text = ["\\newcommand{\\" + key + "}{" + macro_value(key, value) + "}" for key, value in macros.items()]
     (target / "run_info.tex").write_text("\n".join(text) + "\n")
-    # Keep model names on one line; a paragraph column would stretch their words.
-    # Group the two test metrics and let the table fill the text column evenly.
+    # Keep model names on one line and group the two test-metric columns.
     table_names = {"word": "Word baseline", "word_char": "Word and character",
                    "word_char_balanced": "With class balancing"}
     score_columns = [("validation", "micro_f1"), ("test", "micro_f1"), ("test", "macro_f1")]

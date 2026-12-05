@@ -34,8 +34,8 @@ def verify(run, data):
     for path in source_paths:
         assert hashlib.sha256(path.read_bytes()).hexdigest() == provenance["files"][path.name], path
     test_rows = [records[i] for i in splits["test"]]
-    # Gold labels are private and are omitted from the deliverable ZIP. Rebuild
-    # this local scoring file from the authorized source and the saved split.
+    # Rebuild local test gold from the authorized source and saved split.
+    # Gold labels remain outside the deliverable ZIP.
     if not (run / "test_gold.tsv").exists():
         write_predictions(run / "test_gold.tsv", test_rows, encode(test_rows, labels), labels)
     gold = read_table(run / "test_gold.tsv", labels)
@@ -58,8 +58,7 @@ def verify(run, data):
                             out=run / "selected_predictions.tsv"))
     assert (run / "selected_predictions.tsv").read_bytes() == (run / f"{selected}_predictions.tsv").read_bytes()
 
-    # A real scorer check for the two details that are easy to implement wrongly:
-    # empty rows, absent classes, and matching paragraph keys when row order differs.
+    # Check official scoring of empty rows, absent classes, and shuffled row order.
     fixtures = data / "scorer-checks"
     fixtures.mkdir(exist_ok=True)
     for case in ["empty", "mixed"]:

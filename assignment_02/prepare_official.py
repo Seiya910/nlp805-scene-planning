@@ -1,7 +1,7 @@
-"""Prepare the English training release downloaded from the official Files tab.
+"""Prepare English training data downloaded from the official Files tab.
 
-Keep private data outside the submission archive. Article bytes and supplied
-offsets are preserved; only the six explicit 'No framing' markers are normalized.
+Keep source data outside the deliverable ZIP. Preserve article bytes and supplied
+offsets; map the six sole 'No framing' markers to empty label sets.
 """
 
 import argparse

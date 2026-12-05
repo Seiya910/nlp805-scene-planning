@@ -1,7 +1,7 @@
-"""Download a pinned public Hugging Face corpus and prepare an open-data task.
+"""Download the MFC/PFC corpus from Hugging Face at a fixed revision as JSONL.
 
-The release contains annotated sentences/phrases, not full articles or paragraph
-IDs, so no article boundaries are created.
+The release contains annotated sentences and phrases, without full articles or
+paragraph IDs. Prepared groups therefore represent snippets, not articles.
 """
 
 import argparse
@@ -26,7 +26,7 @@ FRAME_LABELS = [
 
 
 def normalized_text(text):
-    """Match superficial text variants without looking at any labels."""
+    """Normalize Unicode, whitespace and case without using labels."""
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip().casefold()
 
 
@@ -50,8 +50,7 @@ def prepare(source, destination):
                 group = groups.setdefault(key, {"text": " ".join(row["text"].split()),
                                                 "codes": set(), "source_rows": 0})
                 group["source_rows"] += 1
-                # Code 15 means Other, not None. It is outside the selected taxonomy.
-                # Other-only texts are excluded; Other is never relabeled as no framing.
+                # Code 15 is Other, not None; Other-only texts are excluded below.
                 if code == 15:
                     other_rows += 1
                 else:
@@ -65,7 +64,7 @@ def prepare(source, destination):
                 other_only += 1
                 continue
             labels = [FRAME_LABELS[x - 1] for x in sorted(group["codes"])]
-            # Identical normalized text receives the union of its published labels.
+            # Union published labels for identical normalized text.
             record = {"id": "MFC_PFC_" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".txt",
                       "text": group["text"], "labels": labels, "source_rows": group["source_rows"]}
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")

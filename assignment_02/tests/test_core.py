@@ -1,4 +1,4 @@
-"""Check the failure-prone parts of the experiment, rather than model quality."""
+"""Unit tests for data reading, splits and metrics."""
 
 import tempfile
 import csv
