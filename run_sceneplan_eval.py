@@ -1,11 +1,10 @@
-"""Generate matched ScenePlan images for the official T2I-CompBench evaluators.
+"""Generate ScenePlan images for the T2I-CompBench evaluators.
 
-JSON/JSONL prompts: {"category":"spatial", "prompt_id":"p1", "prompt":"A cup left of a plate."}
-Supply seeds and dimensions explicitly; the paper specifies only 20 steps / CFG 7.
-Images use <category>/<condition>/samples/<exact prompt>_<question_id:06d>.png.
-Category order is preserved. Complex needs ten seed slots per prompt and prompts
-in the official complex_val.txt order; this script does not infer that order.
-Optional no_* variants are new ablations, not already reported measurements.
+Prompts (JSON or JSONL): {"category":"spatial", "prompt_id":"p1", "prompt":"A cup left of a plate."}
+Seeds and image size are required; steps and CFG are fixed at 20 and 7.
+Images use images/<category>/<condition>/samples/<prompt>_<question_id:06d>.png.
+For Complex, use ten seeds per prompt and keep the order of complex_val.txt.
+The no_* conditions run optional component ablations.
 """
 
 import argparse
@@ -73,7 +72,7 @@ def workload(prompts, seeds, conditions):
 
 
 def validate_manifest(data, directory):
-    """Check full paired coverage and actual image artifacts before summarizing scores."""
+    """Check that every planned image exists and matches the manifest before scoring."""
     from PIL import Image
     if (data.get("artifact_type") != "sceneplan_image_manifest"
             or data.get("schema_version") != 1 or data.get("status") != "complete"):
@@ -159,8 +158,9 @@ def run_evaluation(args, runner_factory=None, plan_loader=None, timer_factory=No
             runner_factory = TimedScenePlan
         if timer_factory is None:
             from benchmark_latency import Timer
+            # Quality runs 不做 GPU sync，计时用 benchmark_latency.py。
             timer_factory = lambda: Timer(lambda: None)
-        # 同一pipeline和种子做配对 / Reuse one pipeline across every named condition.
+        # 同一 pipeline 和 seeds 用于所有条件。
         runner = runner_factory(model="sdxl-base", checkpoint=args.checkpoint, revision=args.revision,
                                 settings=settings, plans=plan_path, variant="sceneplan" if plans else "direct")
         json.dumps(runner.metadata, allow_nan=False)
@@ -174,7 +174,6 @@ def run_evaluation(args, runner_factory=None, plan_loader=None, timer_factory=No
                 raise ValueError("image already exists or runner returned incorrect dimensions")
             image.save(path, format="PNG")
             data["images"].append(dict(job, sha256=file_sha256(path)))
-        # 不把无同步计时当实验开销 / This quality run makes no latency claims.
         data["status"] = "complete"
         validate_manifest(data, output)
     except BaseException as error:
@@ -198,7 +197,7 @@ def main():
     parser.add_argument("--dtype", choices=("float16", "bfloat16", "float32"), default="float16")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--conditions", nargs="+", choices=CONDITIONS, help="Default: direct sceneplan")
-    selection.add_argument("--all-ablations", action="store_true", help="Include all four optional planned ablations")
+    selection.add_argument("--all-ablations", action="store_true", help="Include the four component ablations")
     parser.add_argument("--dry-run", action="store_true")
     try:
         run_evaluation(parser.parse_args())

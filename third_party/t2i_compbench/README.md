@@ -16,19 +16,18 @@ The official evaluators and their weights are maintained upstream.
 
 ## Final report evaluation
 
-`run_sceneplan_eval.py` takes real benchmark prompts with `category`, `prompt_id`,
+`run_sceneplan_eval.py` takes benchmark prompts with `category`, `prompt_id`,
 and `prompt` fields. Give it the cached plans, SDXL-base checkpoint, image size,
 and seeds. Images within each category and condition have the upstream
-`samples/<prompt>_<question_id>.png` names. Start the evaluator for that category
-from the matching run directory. Complex uses the official `complex_val.txt`
+`samples/<prompt>_<question_id>.png` names. Point the evaluator at the matching
+category and condition directory. Complex uses the official `complex_val.txt`
 order and ten images per prompt.
 
-`summarize_compbench.py` checks the completed image manifest and reads one official
-`vqa_result.json` for each selected condition and category. Provide each file as
-`--score CONDITION/CATEGORY=PATH` with the evaluator revision. Its full summary
-has a separate score for Color, Shape, Texture, Spatial, Non-Spatial, and Complex.
-Use `--categories` for a subset. Missing detections retain the scores assigned by
-the official evaluator.
+`summarize_compbench.py` checks the image manifest and reads one `vqa_result.json`
+for each condition and category. Pass each file as `--score CONDITION/CATEGORY=PATH`,
+together with the evaluator revision. The summary has a separate score for Color,
+Shape, Texture, Spatial, Non-Spatial, and Complex. Use `--categories` for a subset.
+Images with missed detections keep the score the evaluator gives them.
 
 ## Proposal pilot
 
@@ -60,11 +59,11 @@ status. Each condition contains the layout to pass to HCD and a `blend` function
 Call `blend(z_full, z_smooth, k)` at HCD's final blend before advancing to the next
 timestep, with `k` counted from 1 to 20. Use the same SDXL-base checkpoint,
 scheduler, guidance scale of 7.0, and ten seed IDs in all four conditions.
-The project requires the original HCD implementation to generate the latents.
+Use the original HCD implementation for this earlier ablation.
 
 After running the upstream spatial evaluator, use the same JSONL schema above with
 conditions `mccd`, `joint_repair`, `scheduled_fusion`, and `sceneplan`.
-Keep scores for missing detections as returned by the evaluator.
+Keep scores for missed detections as assigned by the evaluator.
 
 ```bash
 python3 third_party/t2i_compbench/summarize_results.py results.jsonl --experiment sceneplan

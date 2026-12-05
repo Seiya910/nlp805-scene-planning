@@ -1,10 +1,8 @@
-"""Summarize actual official T2I-CompBench vqa_result.json files.
+"""Average T2I-CompBench vqa_result.json scores for each condition and category.
 
-Supply one --score CONDITION/CATEGORY=PATH for every selected run/category.
-Official rows contain question_id and answer. IDs must match the complete image
-manifest; answers are averaged separately for each category, without filtering
-negative values or failed detections. No overall benchmark mean is calculated.
-Place this file beside run_sceneplan_eval.py.
+Pass one --score CONDITION/CATEGORY=PATH for each condition/category pair.
+The question_id values must match the completed image manifest. The means
+keep negative scores and scores assigned to missed detections.
 """
 
 import argparse
@@ -44,7 +42,6 @@ def read_scores(path, expected):
         value = float(answer)
         if not math.isfinite(value):
             raise ValueError(f"{path}: nonfinite answer for question_id {index}")
-        # 保留负分及检测失败分数 / Keep every finite official answer unchanged.
         scores[index] = value
     if set(scores) != set(expected):
         raise ValueError(f"{path}: missing {len(set(expected) - set(scores))} image scores")
@@ -82,7 +79,7 @@ def summarize(manifest, paths, categories):
                 raise ValueError(f"missing or duplicate manifest question IDs: {condition}/{category}")
             path = paths[condition, category]
             scores = read_scores(path, expected)
-            # 分类平均，不混合六种指标 / Report category means, not an overall score.
+            # 每个 category 单独取平均。
             rows.append({"condition": condition, "category": category,
                          "score": statistics.mean(scores.values()), "n_images": len(images),
                          "n_prompts": len({row["prompt_id"] for row in images})})
@@ -95,7 +92,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--score", action="append", required=True, metavar="CONDITION/CATEGORY=PATH")
-    parser.add_argument("--evaluator-revision", required=True, help="exact official evaluator revision")
+    parser.add_argument("--evaluator-revision", required=True, help="git revision of the official evaluator")
     parser.add_argument("--categories", nargs="+", choices=CATEGORIES, default=list(CATEGORIES))
     parser.add_argument("--output", type=Path, required=True, help="summary JSON to create")
     parser.add_argument("--csv", type=Path, help="optional long-format CSV to create")
@@ -107,7 +104,7 @@ def main():
         if len({p.resolve() for p in outputs}) != len(outputs) or any(p.exists() for p in outputs):
             raise ValueError("output paths must be distinct new files")
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-        # 复用生成端检查 / Validate the matched workload and image files before statistics.
+        # 复用图像生成脚本的 manifest 检查。
         validate_manifest(manifest, args.manifest.parent)
         paths = score_paths(args.score, manifest["conditions"], args.categories)
         rows, sources = summarize(manifest, paths, args.categories)

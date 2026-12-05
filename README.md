@@ -42,12 +42,10 @@ Cached plans use the same prompt text, object IDs, descriptions, and normalized
 `[left, top, right, bottom]` boxes as `example_plan.json`. An optional `background`
 string conditions the background branch. The renderer accepts `in_front_of`,
 `behind`, and `under` for layer order, and `action_relations` for soft shared edges.
-Gaussian sigma and boundary width default to 1 and 2 latent cells. Those are
-implementation settings, since the report does not specify them.
+Gaussian sigma defaults to 1 and the boundary band is two latent cells wide.
 
-The quality run uses 20 steps and guidance 7.0. The final timing profile uses a
-single RTX 4090, 1024 × 1024, and 50 steps. A longer run keeps the same first-ten-step
-fusion schedule. Optional component ablations produce new outputs when run.
+Quality runs use 20 steps and guidance 7.0. The timing setup uses one RTX 4090,
+1024 × 1024 images, and 50 steps. The fusion weight returns to 0.20 at step 10.
 
-[Quality evaluation](third_party/t2i_compbench/README.md#final-report-evaluation) ·
-[Latency settings](latency_notes.md#final-report-timing)
+More details: [quality evaluation](third_party/t2i_compbench/README.md#final-report-evaluation),
+[latency settings](latency_notes.md#final-report-timing).

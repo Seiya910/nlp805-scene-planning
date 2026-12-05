@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Summarize normalized T2I-CompBench spatial evaluation records.
+"""Summarize T2I-CompBench spatial scores.
 
-The upstream evaluator produces benchmark-specific files. This script deliberately
-accepts a small normalized JSONL bridge so that the project does not depend on a
-particular upstream output filename or copy the benchmark implementation.
+The input is a small JSONL file (one record per image) converted from the
+evaluator output, so this script does not depend on the upstream file format.
 """
 
 import argparse
@@ -82,7 +81,7 @@ def prompt_means(records):
     return means
 
 
-# 新实验要求每条 prompt 在四种条件下共享十个 seeds。
+# ScenePlan 消融：每条 prompt 在四个条件下共享十个 seeds。
 def check_paired_seeds(records, conditions=CONDITIONS):
     seeds = defaultdict(lambda: defaultdict(set))
     for record in records:
