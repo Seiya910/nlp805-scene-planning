@@ -1,0 +1,12 @@
+{
+  "prompt": "A cup is to the left of a plate, and the plate is to the left of a bowl.",
+  "objects": [
+    {"id": "cup", "description": "a cup", "bbox": [0.55, 0.40, 0.75, 0.60]},
+    {"id": "plate", "description": "a plate", "bbox": [0.35, 0.40, 0.55, 0.60]},
+    {"id": "bowl", "description": "a bowl", "bbox": [0.45, 0.40, 0.65, 0.60]}
+  ],
+  "relations": [
+    {"subject": "cup", "relation": "left_of", "object": "plate"},
+    {"subject": "plate", "relation": "left_of", "object": "bowl"}
+  ]
+}

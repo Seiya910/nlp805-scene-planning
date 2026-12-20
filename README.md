@@ -31,6 +31,8 @@ ScenePlan follows MCCD's multi-agent parsing setup. It repairs the parsed layout
 jointly and uses relation-guided layering, frequency smoothing, and early spatial
 fusion during SDXL denoising. [MCCD (CVPR 2025)](https://openaccess.thecvf.com/content/CVPR2025/papers/Li_MCCD_Multi-Agent_Collaboration-based_Compositional_Diffusion_for_Complex_Text-to-Image_Generation_CVPR_2025_paper.pdf)
 
+[Three-object demo](demo/README.md) includes the video, sample input, and generated images.
+
 - `layout_repair.py` compares the original, sequential, and joint box layouts.
 - `sceneplan_layers.py` places object latents, applies depth ordering, and smooths low-frequency edges.
 - `sceneplan_fusion.py` and `sceneplan_diffusion.py` apply the spatial weight during SDXL denoising.

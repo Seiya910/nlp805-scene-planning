@@ -1,0 +1,62 @@
+{
+  "prompt": "A cup is to the left of a plate, and the plate is to the left of a bowl.",
+  "layouts": {
+    "original": {
+      "status": "original",
+      "all_relations_satisfied": false,
+      "centers": {
+        "cup": [
+          0.65,
+          0.5
+        ],
+        "plate": [
+          0.45,
+          0.5
+        ],
+        "bowl": [
+          0.55,
+          0.5
+        ]
+      },
+      "squared_center_displacement": 0.0
+    },
+    "sequential": {
+      "status": "one_pass",
+      "all_relations_satisfied": false,
+      "centers": {
+        "cup": [
+          0.5,
+          0.5
+        ],
+        "plate": [
+          0.525,
+          0.5
+        ],
+        "bowl": [
+          0.625,
+          0.5
+        ]
+      },
+      "squared_center_displacement": 0.03375
+    },
+    "joint": {
+      "status": "repaired",
+      "all_relations_satisfied": true,
+      "centers": {
+        "cup": [
+          0.45,
+          0.5
+        ],
+        "plate": [
+          0.55,
+          0.5
+        ],
+        "bowl": [
+          0.65,
+          0.5
+        ]
+      },
+      "squared_center_displacement": 0.06
+    }
+  }
+}
