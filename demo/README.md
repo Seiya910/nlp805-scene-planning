@@ -4,11 +4,7 @@
 
 The video shows joint layout repair, SDXL denoising, and two images generated with the same prompt and seed.
 
-| Direct SDXL-base | ScenePlan + SDXL-base |
-| --- | --- |
-| ![Direct SDXL output](images/direct.png) | ![ScenePlan output](images/sceneplan.png) |
-
-The saved images use SDXL-base at 1024 × 1024, 20 denoising steps, guidance scale 7.0, and seed 42. They were generated on an Apple GPU.
+The images shown in the video use SDXL-base at 1024 × 1024, 20 denoising steps, guidance scale 7.0, and seed 42. They were generated on an Apple GPU.
 
 ## Run layout repair
 
