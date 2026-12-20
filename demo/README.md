@@ -4,7 +4,7 @@
 
 The video shows joint layout repair, SDXL denoising, and two images generated with the same prompt and seed.
 
-The images shown in the video use SDXL-base at 1024 × 1024, 20 denoising steps, guidance scale 7.0, and seed 42. They were generated on an Apple GPU.
+The images shown in the video use SDXL-base at 1024 × 1024, 20 denoising steps, guidance scale 7.0, and seed 42.
 
 ## Run layout repair
 
